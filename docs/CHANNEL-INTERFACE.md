@@ -131,7 +131,7 @@ Web 控制台的用户提交经 `submitPastedCallback` → `takePastedCallback`
 
 - **时机**：建上游请求头时。
 - **契约**：返回对话请求的专用头族。上游按整组头判定「是否官方客户端」时需要。
-- **缺省**：回退 `buildHeaders`（`packages/core/gateway/src/http/chat/upstream.ts:272`）。
+- **缺省**：回退 `buildHeaders`（`packages/core/gateway/src/http/chat/upstream.ts:290`）。
 - **第三参 `body`**：网关已序列化的请求体。签名类渠道用它把 payload 哈希计进签名
   （如华为云 `SDK-HMAC-SHA256` 的 `Authorization`）—— 签名覆盖 body 时必须在建头阶段
   算好，而网关的 `fetch` 只认这组头。不签名的渠道忽略即可。
@@ -146,7 +146,7 @@ Web 控制台的用户提交经 `submitPastedCallback` → `takePastedCallback`
 
 **`openChatStream(body)`**
 
-- **时机**：建连 `chatUrl` 之前（`packages/core/gateway/src/http/chat/upstream.ts:255-260`）。
+- **时机**：解析端点（`chatUrlOf`）之前（`packages/core/gateway/src/http/chat/upstream.ts:311`）。
 - **契约**：返回一个流，网关当作上游响应体交给翻译器。用于内容不在主 POST 响应体上的
   上游（侧信道 SSE / WS）。声明后 `buildHeaders` / `chatUrlForModel` 不再被调用。
 - **返回 `null`**：回落默认 POST 路径。
@@ -158,7 +158,7 @@ Web 控制台的用户提交经 `submitPastedCallback` → `takePastedCallback`
 
 **`refreshIfExpired(credential)`**
 
-- **时机**：`buildHeaders` 之前，网关 `await` 它（`packages/core/gateway/src/http/chat/upstream.ts:272`）。
+- **时机**：`buildHeaders` 之前，网关 `await` 它（`packages/core/gateway/src/http/chat/upstream.ts:290`）。
 - **为什么需要**：`buildHeaders` 是同步的，无法「先续期再发」；渠道的预续期若是惰性的
   （由请求触发、非阻塞），token 过期后当前请求就会拿着**死 token** 发出去，上游回
   HTTP 200 + 鉴权失效帧，客户端报请求失败 —— 而后台续期其实已经把下一个请求修好了。
@@ -331,8 +331,8 @@ Web 控制台的用户提交经 `submitPastedCallback` → `takePastedCallback`
 
 **兜底表是必需的**：未登录或上游目录失败时用户仍应看到模型（否则渠道在选择器里
 凭空消失，用户以为插件坏了）。
-`catalog.exposedIds()` 只需给出该渠道**真实可用**的归一化 id；共享层再按**对外模型家族**
-过滤（见 [CONTRACT-TS.md](./CONTRACT-TS.md) §4.1，家族表是唯一口径）。
+`catalog.exposedIds()` 只需给出该渠道**真实可用**的归一化 id；共享层再按**在册全集与
+`expose`** 过滤（见 [CONTRACT-TS.md](./CONTRACT-TS.md) §4.1）。
 但**不要列出实测用不了的模型** —— 用户选中后拿到空回答，而错误指向「模型」
 而非真实原因，比不列更糟。
 

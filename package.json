@@ -1,6 +1,6 @@
 {
   "name": "modelmux",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "description": "多渠道本地模型池网关：把多个渠道汇成一个 OpenAI 兼容端点，对外暴露各渠道真实模型（modelmux CLI）",
@@ -12,6 +12,7 @@
   "scripts": {
     "build": "tsc -b && npm run build --workspace=packages/ui && npm run build --workspace=packages/cli && node scripts/copy-ui.mjs",
     "typecheck": "npm run typecheck --workspaces",
+    "verify:pack": "node scripts/verify-pack.mjs",
     "verify:contract": "node scripts/verify-contract.mjs",
     "verify:storage": "node scripts/verify-storage.mjs",
     "verify:docs": "node scripts/verify-docs.mjs",
@@ -32,7 +33,7 @@
     "repo:check": "node scripts/repo-check.mjs",
     "prepare": "node scripts/setup-git-hooks.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
-    "test": "npm run build && npm run typecheck && npm run verify:contract && npm run verify:storage && npm run verify:docs && npm run verify:budgets && npm run verify:stale && npm run verify:comments && npm run verify:sensitive && npm run verify:commits && npm run verify:topology && npm run verify:references && npm run verify:layering && npm run verify:wiring && npm run test:scripts && npm run test --workspaces --if-present"
+    "test": "npm run build && npm run typecheck && npm run verify:pack && npm run verify:contract && npm run verify:storage && npm run verify:docs && npm run verify:budgets && npm run verify:stale && npm run verify:comments && npm run verify:sensitive && npm run verify:commits && npm run verify:topology && npm run verify:references && npm run verify:layering && npm run verify:wiring && npm run test:scripts && npm run test --workspaces --if-present"
   },
   "engines": {
     "node": ">=22.6"

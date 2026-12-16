@@ -25,8 +25,10 @@ import { rootDir } from "../../runtime/paths.js";
 import { loadUserSettings, saveUserSettings, disabledChannelSet, type ThemeMode } from "../../runtime/user-settings.js";
 import { startUpdateChecks, updateNotice } from "../../runtime/update-check.js";
 import { readChannelModels, rollbackChannelModels } from "../../runtime/channel-models.js";
+import { timerJumped } from "../../runtime/resume-guard.js";
 import { getChannelModelMeta, invalidateCrossModelIndex, poolCandidates, poolModels } from "../../pool/pool-targets.js";
 import { isPrefsModel, preferredChannelOf } from "../../pool/model-prefs.js";
+import { loadModelRegistry, poolModelIds, registryModelIds, registryModelOf } from "../../pool/model-registry.js";
 import * as poolUsage from "../../pool/pool-usage.js";
 import { reconcileCoolingActives } from "../../pool/account-rotate.js";
 
@@ -441,9 +443,9 @@ class ServiceState {
           meta: getChannelModelMeta(candidate.cid, candidate.exposedId),
         })),
       ),
-      // 模型偏好**从家族表派生**（`poolModels()`），不依赖 `/v1/models` 轮询结果：
+      // 模型偏好**从注册表派生**（`poolModels()`），不依赖 `/v1/models` 轮询结果：
       // 轮询为空（刚起进程 / 上游抖动）时偏好整段会消失，用户根本无处设置。
-      // 只渲染 PREFS_CANONICALS 声明的族：收窄到唯一渠道的模型没有偏好语义（选了也没别家可换）。
+      // 只渲染多渠道供给的已开放模型：收窄到唯一渠道的模型没有偏好语义（选了也没别家可换）。
       model_prefs: poolModels()
         .filter((model) => isPrefsModel(model))
         .map((model) => ({
@@ -451,6 +453,23 @@ class ServiceState {
           channels: poolCandidates(model).map((candidate) => candidate.cid),
           preferred: preferredChannelOf(model),
         })),
+      // 在册全集 + 开放开关（设置页「模型」区）：暴露未开放的型号，用户才能打开它们。
+      // `available` 与开关分开：开关是用户意图，供货取决于渠道是否登录（登录后自动可路由）。
+      model_registry: registryModelIds().map((model) => {
+        const row = registryModelOf(model)!;
+        return {
+          model,
+          exposed: poolModelIds().includes(model),
+          available: poolCandidates(model).length > 0,
+          channels: Object.keys(row.channels),
+          contextWindow: row.contextWindow,
+          maxOutput: row.maxOutput,
+        };
+      }),
+      ...(() => {
+        const { source, error } = loadModelRegistry();
+        return { registry_source: source, registry_error: error ?? null };
+      })(),
       // 待回答的输入请求（渠道两步登录）：null = 当前没有。
       login_input: this.pendingInput?.req ?? null,
       channel_caps: Object.fromEntries(
@@ -814,12 +833,25 @@ export async function runServe(options: ServeOptions): Promise<number> {
       stopSignalled();
     });
     const WATCHDOG_MS = 8_000;
+    const WATCHDOG_TICK_MS = 2_000;
+    /** 上一次看门狗 tick 的时刻：用来识别「进程被系统挂起后恢复」。 */
+    let lastCheckAt = Date.now();
     const watchdog = setInterval(() => {
-      if (Date.now() - lastPing > WATCHDOG_MS) {
+      const now = Date.now();
+      const jumped = timerJumped(lastCheckAt, now, WATCHDOG_TICK_MS);
+      lastCheckAt = now;
+      if (jumped) {
+        // 系统刚从睡眠 / 休眠恢复：挂起期间两端的定时器一起冻结，ping 断档不代表监督者
+        // 已死。把基线拨到当下、等下一个真实 ping —— 不这么做，每次唤醒都会误判
+        // `supervisor-gone`，worker 以 code=0 退出再被监督者重生（2026-12-16 实测）。
+        lastPing = now;
+        return;
+      }
+      if (now - lastPing > WATCHDOG_MS) {
         stopReason = "supervisor-gone";
         stopSignalled();
       }
-    }, 2_000);
+    }, WATCHDOG_TICK_MS);
     watchdog.unref(); // 不阻碍 shutdown 后的事件循环清空退出
   }
 
