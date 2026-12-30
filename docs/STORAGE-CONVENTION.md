@@ -14,7 +14,7 @@
 
 ```
 ~/.modelmux/                 ← 唯一存储根（MODELMUX_HOME 可覆盖）
-├── prefs.json                   ← 预留（曾用于正文抓取开关，已改为恒开启，当前无写入方）
+├── prefs.json                   ← 根级偏好（`auto_start` 等；代码只读不写，缺失按默认生效）
 ├── gateway.pid                  ← 仓库级网关监督进程 PID（不属于任何渠道）
 ├── gateway-worker.pid           ← 仓库级网关 worker PID（监督进程维护）
 ├── watchdog.pid                 ← 外部守护常驻模式单实例锁（scripts/mx-watchdog.mjs；--once 不留此文件）
@@ -67,7 +67,8 @@
 - **端口**：每渠道独占一组，登记在 `ChannelConfig.defaultAddr` / `uiPort`，不与他渠道重复
   （仓库级网关不用它们，见 `AGENTS.md` 的「命令」；单渠道独立运行才生效）。
 - `*_DEBUG_DUMP` 是运行期抓包目录（opt-in，值须为绝对路径或 `1`），不构成固定落点。
-- 各包根目录的 `models.json` 是**只读的包内资源**（兜底模型表，随包分发），不是用户存储。
+- 各包根目录的 `models.json` 是**只读的包内资源**（兜底模型表，随包分发），不是用户存储
+  —— 当前只有 `codebuddycn` 带这份表，其余渠道没有包内兜底数据。
 
 ---
 

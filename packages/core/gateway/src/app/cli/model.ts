@@ -121,9 +121,9 @@ function originNote(origin: CatalogOrigin): string {
 }
 
 /**
- * `model <cid>`：该渠道能供给哪些**对外模型**（家族表里的裸模型名）。
+ * `model <cid>`：该渠道能供给哪些**在册模型**（注册表里的裸模型名，含未开放的）。
  *
- * 渠道目录里的家族外条目不计入对外清单（可能几十条，全列是噪音）。
+ * 渠道目录里没被注册表收录的条目不计入（可能几十条，全列是噪音）。
  */
 
 export async function listLocalModels(
@@ -139,9 +139,9 @@ export async function listLocalModels(
     return 1;
   }
   // 匹配用目录里的**原始写法**（见 pool-targets.ts 的说明）；展示与去重分开处理
-  // 展示该渠道的**上游目录**（诊断用：上游实际提供什么，含家族外型号）；
-  // 读不到时回落到**统一注册表**声明的供给 —— 渠道那份 models.json 已取消，
-  // 全新安装下没有可读的表，此时「本渠道供哪些对外模型」仍要答得出来。
+  // 展示该渠道的**上游目录**（诊断用：上游实际提供什么，含未开放的型号）；
+  // 读不到时回落到**统一注册表**声明的供给 —— 渠道没有随包快照时首启可能还没有用户表，
+  // 此时「本渠道供哪些对外模型」仍要答得出来。
   let catalogBroken = false;
   let catalogIds = runInChannel(cid, () => {
     try {
@@ -155,7 +155,8 @@ export async function listLocalModels(
   if (catalogIds.length === 0) {
     catalogIds = exposedIdsForChannel(cid).map(([model]) => model);
   }
-  // 只列对外家族：网关对外只提供这几个，渠道目录里的其余条目不属于对外模型池
+  // 只列在册模型：渠道目录里的其余条目没被注册表收录，不属于对外模型池
+  // （在册 ≠ 已开放 —— 是否放行由注册表 `expose` 决定）
   const family = catalogIds.filter((id) => isPoolModel(id));
   // 渠道内先按规范名去重：同一渠道的不同原始写法收敛为同一个对外模型名
   const contributed = [...new Map(family.map((id) => [canonicalModelId(id), id])).values()];
@@ -270,7 +271,7 @@ export async function listPoolModels(json: boolean): Promise<number> {
     }
     console.log();
   }
-  console.log(`账本: ${poolUsagePath()}（账单额度每 8 小时自动刷一次；--refresh 立刻重查）`);
+  console.log(`账本: ${poolUsagePath()}（账单额度按账号档位自动刷新：活跃 1 分钟 / 空闲 3 分钟；--refresh 立刻重查）`);
   return 0;
 }
 
@@ -549,7 +550,7 @@ export async function showPoolUsage(json: boolean, force = false): Promise<numbe
     return 0;
   }
 
-  console.log(`池账本  ${list.length} 个渠道（账单额度每 8 小时自动刷一次）\n`);
+  console.log(`池账本  ${list.length} 个渠道（账单额度按账号档位自动刷新：活跃 1 分钟 / 空闲 3 分钟）\n`);
   for (const channel of list) {
     const cid = channel.config.cid;
     const entry = ledger.channels[cid];
